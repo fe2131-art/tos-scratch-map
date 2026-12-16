@@ -1,0 +1,60 @@
+version: "3.8"
+
+services:
+  __APP_ID__:
+    # Scratch-Map 1.2.4: scratch-off style travel map, single
+    # container on port 3000. Packaged unmodified from the
+    # official ad3m3r5/scratch-map Docker Hub image, version
+    # pinned 1.2.4 for amd64 and arm64 (verified from the
+    # Docker Hub API), not latest. Licence: AGPL-3.0 (upstream
+    # LICENSE bundled verbatim as upstream-LICENSE.txt). This
+    # package is not affiliated with or endorsed by the
+    # Scratch-Map project (ad3m3r5).
+    image: ad3m3r5/scratch-map:1.2.4
+    container_name: __APP_ID__
+    restart: unless-stopped
+    # Web UI only: <NAS>:19290 (3000 inside the container, the
+    # only published port). WARNING: no login by design. Anyone
+    # who can reach port 19290 can view and change the map.
+    # Keep port 19290 on a trusted LAN only, never expose it
+    # directly to the internet (see the .lang).
+    ports:
+      - "19290:3000"
+    # App data folder: a single lowdb JSON file (db.json) holds
+    # all entries (visited places, year, optional photo-album
+    # link). DATA_DIR points at the mounted folder below.
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__/data:/app/data
+    # PORT=3000 is the upstream default, stated explicitly so
+    # the healthcheck probe below always matches the server.
+    # DATA_DIR moves db.json into the app data folder.
+    # LOG_LEVEL=INFO (upstream default): DEBUG would log
+    # request bodies to the console. ENABLE_SHARE=false
+    # (upstream default): no read-only /view share page.
+    # TZ is not set: the app reads only ADDRESS, PORT,
+    # DATA_DIR, LOG_LEVEL and ENABLE_SHARE.
+    environment:
+      - PORT=3000
+      - DATA_DIR=/app/data
+      - LOG_LEVEL=INFO
+      - ENABLE_SHARE=false
+    # The image ships USER node (uid 1000) and chowns /app to
+    # node:node, so this package runs it as 1000:1000. No root
+    # phase exists at any point and no root exemption is needed.
+    user: "1000:1000"
+    # The image's own healthcheck probes / with wget; this
+    # package repeats the same probe with the literal port 3000
+    # (no dollar-brace interpolation: the TOS installer must not be
+    # relied on to expand compose variables). The front page
+    # answers 200 once the server is up; it needs no account.
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:3000/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+x-app-meta:
+  web:
+    port: 19290
+    protocol: http
